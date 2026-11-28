@@ -1,0 +1,19 @@
+name: blur-gyro-smoke
+# The face blur's packages and Gyroflow inside the built image, on the runner's processor (no GPU here), before a paid
+# GPU job. The image tag tested is in smoke/TAG.
+on:
+  push:
+    paths: ['smoke/**', '.github/workflows/blur-gyro-smoke.yml']
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift
+          sudo docker image prune -af
+      - uses: actions/checkout@v4
+      - run: echo "IMG=ghcr.io/${{ github.repository }}:$(cat smoke/TAG)" >> $GITHUB_ENV && docker pull ghcr.io/${{ github.repository }}:$(cat smoke/TAG)
+      - run: docker run --rm -v $PWD/smoke:/s $IMG bash /s/blur_gyro.sh
