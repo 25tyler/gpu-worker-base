@@ -22,7 +22,11 @@ ultralytics==8.4.190
 numpy==2.5.4
 scikit-image==0.26.0
 mediapipe==1.1.1
-onnxruntime==1.31.1
+# the NVIDIA build (CUDA 13, as torch cu130), so the face blur's ONNX models run on the worker's GPU; it also runs on
+# the CPU. Compile with onnxruntime dropped from the output, since rtmlib asks for the CPU build of the same module.
+onnxruntime-gpu==1.31.1
+rtmlib==0.0.16
+uniface==4.3.0
 rapidocr==3.10.0
 boto3==1.43.119
 Jinja2==3.1.6

@@ -318,8 +318,10 @@ omegaconf==2.3.1
     # via
     #   hydra-core
     #   rapidocr
-onnxruntime==1.31.1
+onnxruntime-gpu==1.31.1
     # via -r requirements.in
+    # (in place of onnxruntime, which rtmlib names: both install the same onnxruntime module, so only this one is
+    # listed and uv pip sync installs only it; this build runs on CUDA 13 and the CPU)
 openai==3.59.0
     # via -r requirements.in
 opencv-contrib-python==5.1.0.95
@@ -507,6 +509,8 @@ rich-toolkit==0.20.6
     #   fastapi-cloud-cli
 rignore==0.8.1
     # via fastapi-cloud-cli
+rtmlib==0.0.16
+    # via -r requirements.in
 runpod==2.2.1
     # via -r requirements.in
 s3transfer==0.19.3
@@ -640,6 +644,8 @@ ultralytics-platform==0.1.121
     # via ultralytics
 ultralytics-thop==2.2.5
     # via ultralytics
+uniface==4.3.0
+    # via -r requirements.in
 urllib3==2.8.0
     # via
     #   botocore

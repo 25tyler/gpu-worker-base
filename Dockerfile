@@ -3,8 +3,11 @@
 # Mac) and, for the rest of the chain, the Mac's own venv. Built on GitHub Actions, never on the Mac.
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 UV_LINK_MODE=copy
+# the second line: what Gyroflow's Linux build (unpacked from the bundle by boot.py, run with Qt offscreen) loads from
+# the system rather than its own lib/ folder: fonts, EGL/OpenGL, Vulkan and OpenCL loaders, xkbcommon, D-Bus
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git curl ca-certificates rsync libgl1 libglib2.0-0 \
-      libgomp1 && rm -rf /var/lib/apt/lists/*
+      libgomp1 libfontconfig1 libfreetype6 libegl1 libopengl0 libvulkan1 ocl-icd-libopencl1 libxkbcommon0 libdbus-1-3 \
+      && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV MAC_TRACK_HOME=/opt/mt
 WORKDIR /opt/mt
@@ -29,7 +32,8 @@ RUN mkdir sam3 && cd sam3 && git init -q && git remote add origin https://github
     sed -i 's/expand(B, -1, -1).view(-1, 1, C)/expand(B, -1, -1).reshape(-1, 1, C)/' sam2/modeling/perceiver.py && \
     grep -q 'expand(B, -1, -1).reshape(-1, 1, C)' sam2/modeling/perceiver.py && cd .. && \
     uv pip install --no-cache -q --no-deps --target pk_trackers -p /opt/venv/bin/python trackers && \
-    /opt/venv/bin/python -c "import torch, sam3, rfdetr, transformers, cv2, mediapipe, rapidocr, runpod; print('ok', torch.__version__)"
+    /opt/venv/bin/python -c "import torch, sam3, rfdetr, transformers, cv2, mediapipe, rapidocr, runpod, uniface, rtmlib, onnxruntime as o; \
+assert 'CUDAExecutionProvider' in o.get_available_providers(), o.get_available_providers(); print('ok', torch.__version__, o.__version__)"
 # HOI-DETR (github.com/AhmadDarKhalil/HOI-DETR, lean.sh TRANSFERS=1) in its own Python 3.10 venv: it needs mmcv-full
 # 1.x, which has no build for the main venv's PyTorch. OpenMMLab's prebuilt mmcv-full 1.7.2 wheel for PyTorch 2.0 / CUDA
 # 11.8, so nothing is compiled here. Its weights come from R2 like the others (models/hoidetr/, boot.py links them).
