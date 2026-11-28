@@ -4,9 +4,9 @@
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 UV_LINK_MODE=copy
 # libgles2: MediaPipe's segmenter (the face blur) loads libGLESv2 even on the processor. The rest: what Gyroflow's Linux build (unpacked from the bundle by boot.py, run with Qt offscreen) loads from
-# the system rather than its own lib/ folder: fonts, EGL/OpenGL, Vulkan and OpenCL loaders, xkbcommon, D-Bus
+# the system rather than its own lib/ folder: fonts, EGL/OpenGL, Vulkan and OpenCL loaders, xkbcommon, D-Bus, LLVM's libc++
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git curl ca-certificates rsync libgl1 libglib2.0-0 \
-      libgomp1 libgles2 libfontconfig1 libfreetype6 libegl1 libopengl0 libvulkan1 ocl-icd-libopencl1 libxkbcommon0 libdbus-1-3 \
+      libgomp1 libgles2 libfontconfig1 libfreetype6 libegl1 libopengl0 libvulkan1 ocl-icd-libopencl1 libxkbcommon0 libdbus-1-3 libc++1 \
       && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV MAC_TRACK_HOME=/opt/mt
