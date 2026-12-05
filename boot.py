@@ -10,16 +10,21 @@ import shutil
 import sys
 import tarfile
 import time
+import threading
 
-import boto3
+try:
+    from cloud.storage import client, settings
+except ModuleNotFoundError:  # standalone /opt/boot.py in the worker image
+    from storage import client, settings
 from boto3.s3.transfer import TransferConfig
 
 PREFIX = os.environ.get("BUNDLE_PREFIX", "cloud-test/worker-bundle/")
 CODE, MT = "/opt/labprint", os.environ.get("MAC_TRACK_HOME", "/opt/mt")
+_FINISH_LOCK = threading.Lock()
 
 
 def fetch(s3, key, dst):
-    s3.download_file(os.environ["R2_BUCKET"], PREFIX + key, dst,
+    s3.download_file(settings("bundle")["BUCKET"], PREFIX + key, dst,
                      Config=TransferConfig(max_concurrency=32, multipart_chunksize=64 << 20))
 
 
@@ -44,30 +49,48 @@ def gyroflow(d, home="/opt/gyroflow"):
 
 def main():
     t0 = time.time()
-    s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-                      aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"], region_name="auto")
-    # every start lists models/ and fetches any file this disk lacks (or has at another size), so a worker revived by
-    # FlashBoot also picks up a model added to the bundle later (HOI-DETR's weights, Nov 26)
-    bucket = os.environ["R2_BUCKET"]
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=PREFIX + "models/"):
-        for o in page.get("Contents", []):
-            rel = o["Key"][len(PREFIX) + len("models/"):]
-            if not rel or rel.endswith("/"):
-                continue
-            dst = f"{MT}/EdgeTAM/checkpoints/edgetam.pt" if rel == "edgetam.pt" else f"{MT}/models/{rel}"
-            if os.path.exists(dst) and os.path.getsize(dst) == o["Size"]:
-                continue
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            fetch(s3, "models/" + rel, dst + ".part")
-            os.replace(dst + ".part", dst)
+    os.environ.pop('LABPRINT_MODELS_STAGED', None)
+    os.environ.setdefault('LABPRINT_LAZY_MODELS', '1')
+    s3 = client("bundle")
+    os.makedirs(f"{MT}/models", exist_ok=True)
+    if os.environ.get('LABPRINT_LAZY_MODELS', '0') != '1':
+        try:
+            from cloud.model_cache import prepare
+        except ModuleNotFoundError:
+            from model_cache import prepare
+        import json
+        print('model_staging: ' + json.dumps(prepare()), flush=True)
+        os.environ['LABPRINT_MODELS_STAGED'] = '1'
+    finish_models()
+    t1 = time.time()
+    start_code(s3, t0, t1)
+
+
+def finish_models():
+    """Runtime links and tool extraction also run after lazy staging."""
+    with _FINISH_LOCK:
+        _finish_models()
+
+
+def _finish_models():
     hoi = os.environ.get("HOI_HOME")
     if hoi and os.path.isdir(hoi) and os.path.exists(f"{MT}/models/hoidetr/hoidetr_weights.pth") \
             and not os.path.exists(f"{hoi}/hoidetr_weights.pth"):
         os.symlink(f"{MT}/models/hoidetr/hoidetr_weights.pth", f"{hoi}/hoidetr_weights.pth")
     gyroflow(f"{MT}/models/gyroflow")
-    t1 = time.time()
+    if os.path.isdir(CODE):
+        os.makedirs(f'{CODE}/models', exist_ok=True)
+        for name in os.listdir(f'{MT}/models'):
+            if name.endswith('.onnx'):
+                try:
+                    os.symlink(f'{MT}/models/{name}', f'{CODE}/models/{name}')
+                except FileExistsError:
+                    pass
+
+
+def start_code(s3, t0, t1):
     # the code bundle is checked every start: a worker revived by FlashBoot keeps its disk and would run old code
-    tag = s3.head_object(Bucket=os.environ["R2_BUCKET"], Key=PREFIX + "code.tar.gz")["ETag"]
+    tag = s3.head_object(Bucket=settings("bundle")["BUCKET"], Key=PREFIX + "code.tar.gz")["ETag"]
     if not os.path.exists(f"{CODE}/.ready") or open(f"{CODE}/.ready").read() != tag:
         shutil.rmtree(CODE, ignore_errors=True)
         fetch(s3, "code.tar.gz", "/tmp/code.tar.gz")
@@ -81,11 +104,31 @@ def main():
                 os.symlink(f"{MT}/models/{f}", f"{CODE}/models/{f}")
         open(f"{CODE}/.ready", "w").write(tag)
     print(f"boot: models {t1 - t0:.1f}s, code {time.time() - t1:.1f}s", flush=True)
+    os.environ['LABPRINT_BOOT_SECONDS'] = str(time.time() - t0)
     # the face blur's models sit in subfolders (uniface/, mediapipe/, rtmlib/, siglip2-so400m/; labnotes/headfind.py),
     # which the links above do not cover; every top-level file linked into the code's models/ is here too
     os.environ.setdefault("LABPRINT_MODELS", f"{MT}/models")
     os.environ.setdefault("LABPRINT_COMMIT", open(f"{CODE}/COMMIT").read().strip() if os.path.exists(f"{CODE}/COMMIT") else "unknown")
-    os.execv(sys.executable, [sys.executable, "-u", f"{CODE}/cloud/handler.py"] + sys.argv[1:])
+    os.execv(sys.executable, [sys.executable, "-u", f"{CODE}/{handler_path()}"] + handler_args())
+
+
+# A test endpoint may run a check instead of the job handler (docs/SPEED-1204.md). Only names on this list, and only
+# when the endpoint's own env sets LABPRINT_TEST_HANDLER; the production endpoint never does, so it runs cloud/handler.py.
+TEST_HANDLERS = {"blur_gpu_recall": ("scripts/blur_gpu_recall_check.py", ["serve"])}
+
+
+def handler_path():
+    name = os.environ.get("LABPRINT_TEST_HANDLER")
+    if not name:
+        return "cloud/handler.py"
+    if name not in TEST_HANDLERS:
+        raise SystemExit(f"boot: unknown LABPRINT_TEST_HANDLER {name!r}")
+    return TEST_HANDLERS[name][0]
+
+
+def handler_args():
+    name = os.environ.get("LABPRINT_TEST_HANDLER")
+    return list(TEST_HANDLERS[name][1]) if name else sys.argv[1:]
 
 
 if __name__ == "__main__":

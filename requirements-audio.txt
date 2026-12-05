@@ -1,0 +1,9 @@
+# Optional AUDIO_NOTES=1 packages; CPU defaults, configurable CUDA inference.
+sherpa-onnx==2.0.3
+sherpa-onnx-core==2.0.3
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+sentencepiece==0.2.3
+soundfile==0.14.0
+Metaphone==0.6
+rapidfuzz==3.14.3

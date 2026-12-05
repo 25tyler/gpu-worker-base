@@ -1,0 +1,5 @@
+# Optional accelerator, installed in the next test image; no deployment implied.
+# Existing torch/torchvision/numpy are supplied by requirements.lock.
+onnx==1.20.1
+onnx2torch==1.5.15
+ml_dtypes==0.5.4

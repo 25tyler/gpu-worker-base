@@ -521,11 +521,14 @@ safetensors==0.8.0
     #   peft
     #   timm
     #   transformers
+ruptures==1.1.10
+    # via -r requirements.in
 scikit-image==0.26.0
     # via -r requirements.in
 scipy==1.18.1
     # via
     #   -r requirements.in
+    #   ruptures
     #   scikit-image
     #   supervision
 sentry-sdk==3.0.1

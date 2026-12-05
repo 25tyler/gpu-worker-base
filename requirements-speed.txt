@@ -1,0 +1,7 @@
+# Fast kernels for the Qwen3.5 text and step readers (lean/vlm_local.py). Without them Transformers 5.20.2 logs
+# "`chunk_gated_delta_rule` is falling back to its reference PyTorch implementation" on every worker (Dec 4 MIT logs).
+# flash-linear-attention is Triton only, no compiled code; fla-core 0.6.1 asks for torch>=2.7 and triton>=3.3, and the
+# lock has torch 2.14.1+cu130 and triton 3.8.0. Hashes are PyPI's published sha256 for these wheels.
+# https://github.com/fla-org/flash-linear-attention
+flash-linear-attention==0.6.1 --hash=sha256:9857672d954e3ac6e496b23c310a23bb9485eafecdcd66300962085a2dcc6633
+fla-core==0.6.1 --hash=sha256:e8834fdee5f7886e9bc71923916d0e6c3bb2a3ff8ce4538dcc16d1f4190f2dd7
