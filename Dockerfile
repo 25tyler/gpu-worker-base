@@ -80,6 +80,16 @@ RUN uv pip install --no-cache -p /opt/hoi/bin/python --index-url https://pypi.or
     git fetch -q --depth 1 origin 1b367292f3833afd64a204bd4d9d84519541d035 && git checkout -q FETCH_HEAD && rm -rf .git && \
     uv pip install --no-cache -q -p /opt/hoi/bin/python --no-build-isolation --no-deps -e . && \
     /opt/hoi/bin/python -c "import torch, mmcv, mmcv.ops; print('hoi ok', torch.__version__, mmcv.__version__)"
+# A C compiler for Triton: it compiles a small C helper when it first starts on a GPU, and a launcher for each new
+# kernel, so flash-linear-attention (the Qwen3.5 readers' fast kernels) needs one at run time. Without it
+# lean/vlm_local.py hides fla and the readers take transformers' slower PyTorch path. Triton prefers gcc; libc6-dev is
+# the C headers, which gcc only recommends. Its own layer, last, so the layers above stay identical to the previous
+# image and a host that has it pulls only this one. The check compiles Triton's real helper (driver.c, linked against
+# libcuda.so.1 only on a GPU), so a missing compiler or header fails the build, not a job.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/* && \
+    /opt/venv/bin/python -c "import os, shutil, tempfile, triton.backends.nvidia as n; from triton.runtime.build import _build; \
+d = os.path.dirname(n.__file__); t = tempfile.mkdtemp(); s = shutil.copy(os.path.join(d, 'driver.c'), os.path.join(t, 'cuda_utils.c')); \
+print('triton C helper builds:', _build('cuda_utils', s, t, [], [os.path.join(d, 'include')], [], []))"
 COPY boot.py storage.py model_cache.py bake_models.py /opt/
 ENV PATH=/opt/venv/bin:$PATH LABPRINT_PY=/opt/venv/bin/python LABPRINT_REPO=/opt/labprint HOI_PY=/opt/hoi/bin/python HOI_HOME=/opt/hoi \
     SAM31_CKPT=/opt/mt/models/sam3.1/sam3.1_multiplex.pt RFDETR_PTH=/opt/mt/models/rfdetr-a602804c.pth \
