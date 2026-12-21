@@ -48,7 +48,7 @@ def gyroflow(d, home="/opt/gyroflow"):
 
 
 def main():
-    t0 = time.time()
+    t0 = time.monotonic()
     os.environ.pop('LABPRINT_MODELS_STAGED', None)
     os.environ.setdefault('LABPRINT_LAZY_MODELS', '1')
     s3 = client("bundle")
@@ -62,7 +62,7 @@ def main():
         print('model_staging: ' + json.dumps(prepare()), flush=True)
         os.environ['LABPRINT_MODELS_STAGED'] = '1'
     finish_models()
-    t1 = time.time()
+    t1 = time.monotonic()
     start_code(s3, t0, t1)
 
 
@@ -103,8 +103,11 @@ def start_code(s3, t0, t1):
             if f.endswith(".onnx"):
                 os.symlink(f"{MT}/models/{f}", f"{CODE}/models/{f}")
         open(f"{CODE}/.ready", "w").write(tag)
-    print(f"boot: models {t1 - t0:.1f}s, code {time.time() - t1:.1f}s", flush=True)
-    os.environ['LABPRINT_BOOT_SECONDS'] = str(time.time() - t0)
+    t2 = time.monotonic()
+    print(f"boot: models {t1 - t0:.1f}s, code {t2 - t1:.1f}s", flush=True)
+    os.environ['LABPRINT_BOOT_MODELS_SECONDS'] = str(t1 - t0)
+    os.environ['LABPRINT_BOOT_CODE_SECONDS'] = str(t2 - t1)
+    os.environ['LABPRINT_BOOT_SECONDS'] = str(t2 - t0)
     # the face blur's models sit in subfolders (uniface/, mediapipe/, rtmlib/, siglip2-so400m/; labnotes/headfind.py),
     # which the links above do not cover; every top-level file linked into the code's models/ is here too
     os.environ.setdefault("LABPRINT_MODELS", f"{MT}/models")
