@@ -26,7 +26,7 @@ FROM nvidia/cuda:13.0.3-devel-ubuntu24.04 AS mmcv
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 RUN uv venv -q -p 3.10 --seed /opt/b && uv pip install --no-cache -p /opt/b/bin/python --index-url https://pypi.org/simple \
       --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \
-      torch==2.14.1+cu130 "numpy<2" "setuptools<70" wheel ninja packaging
+      torch==2.14.1+cu130 "numpy<2" "setuptools>=77.0.3,<81" wheel ninja packaging
 ADD --checksum=sha256:aa276a2c68fa84db9bbcdcf6ae941e30f0cb4a7f175bd283516669e00bab3759 \
     https://files.pythonhosted.org/packages/c9/cc/21ba65de872f57418d8b233c718cddb6f55f86ef1aa399141344887c052c/mmcv-full-1.7.2.tar.gz /tmp/mmcv.tar.gz
 RUN mkdir /tmp/mmcv && tar xzf /tmp/mmcv.tar.gz -C /tmp/mmcv --strip-components=1 && cd /tmp/mmcv && \
@@ -87,7 +87,7 @@ assert 'CUDAExecutionProvider' in o.get_available_providers(), o.get_available_p
 COPY --from=mmcv /wheels /opt/wheels-hoi
 RUN uv venv -q -p 3.10 /opt/hoi && uv pip install --no-cache -p /opt/hoi/bin/python --index-url https://pypi.org/simple \
       --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match \
-      torch==2.14.1+cu130 torchvision==0.29.1+cu130 "numpy<2" "setuptools<70" wheel
+      torch==2.14.1+cu130 torchvision==0.29.1+cu130 "numpy<2" "setuptools>=77.0.3,<81" wheel
 RUN uv pip install --no-cache -p /opt/hoi/bin/python --index-url https://pypi.org/simple \
       /opt/wheels-hoi/mmcv_full-1.7.2-*.whl \
       timm==0.6.13 fairscale==0.4.6 scipy yapf==0.40.1 opencv-python-headless==4.11.0.86 pycocotools addict terminaltables \
