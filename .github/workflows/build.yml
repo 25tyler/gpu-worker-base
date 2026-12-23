@@ -38,6 +38,4 @@ jobs:
           tags: ${{ steps.tags.outputs.t }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           outputs: type=registry,compression=zstd,compression-level=3,force-compression=true,oci-mediatypes=true
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache,mode=max,compression=zstd,oci-mediatypes=true,image-manifest=true
       - run: df -h /
